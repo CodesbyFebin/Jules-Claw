@@ -3,6 +3,11 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -34,6 +39,11 @@ jobs:
         with:
           name: sbom-cyclonedx
           path: ${{ runner.temp }}/sbom.cdx.json
+      - name: Attest SBOM build provenance
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ runner.temp }}/sbom.cdx.json
       - run: npm test
       - run: npm run benchmark
       - run: npm run test:leases
