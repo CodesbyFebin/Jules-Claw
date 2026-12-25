@@ -110,6 +110,10 @@ This remains a release candidate: real PostgreSQL RLS qualification, live worker
 
 The B01–B06 findings from the RC1 source review are addressed in [docs/RC2_RC3_EXECUTION_EVIDENCE.md](docs/RC2_RC3_EXECUTION_EVIDENCE.md): lease expiry fencing on heartbeat and completion, execution stop after repeated heartbeat errors, a pre-fetch repository budget with a during-fetch disk watchdog, atomic interrupted-execution recovery, and Ed25519 signed execution receipts (`lib/execution-receipts.mjs`, `npm run receipt:key`, `npm run receipt:verify`). A Docker worker lifecycle qualification (`scripts/qualify-worker-docker.mjs`) runs in the `qualification-worker` workflow, and CI publishes a CycloneDX SBOM (`npm run sbom`).
 
+## RC3 — Receipt hardening (C01–C08)
+
+Signed receipts are hardened in [docs/RC3_RECEIPT_HARDENING.md](docs/RC3_RECEIPT_HARDENING.md): transactional chain append, signature verification before storage, signed checkpoints that detect tail truncation, atomic journal + receipt commit, commit-SHA binding verified against repository evidence, mandatory signing in production, key rotation/revocation lifecycle, and strict receipt shape/metadata validation. CI also attests SBOM build provenance (`actions/attest-build-provenance`).
+
 ## Verification limitations
 
 GitHub PR check evidence explicitly reports when GitHub returns more check runs than the first page, so an incomplete list cannot be mistaken for complete CI coverage. Live coding-provider, model gateway, Docker worker, NVIDIA scanner, and native-device flows require separately configured credentials, executors or devices. Passing repository CI does not verify those external systems.
