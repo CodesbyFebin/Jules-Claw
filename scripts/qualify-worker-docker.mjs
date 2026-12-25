@@ -60,10 +60,12 @@ function startWorker() {
   return { child, log: () => log };
 }
 
+const LOCAL_TENANT = '00000000-0000-4000-8000-000000000001';
+
 async function enqueue() {
   const result = await pool.query(
-    "INSERT INTO verification_jobs (pull_request_url, repo_owner, repo_name, commit_sha, profile) VALUES ($1,$2,$3,$4,'syntax') RETURNING id",
-    ['https://github.com/' + repository + '/pull/0', owner, repo, commit]
+    "INSERT INTO verification_jobs (pull_request_url, repo_owner, repo_name, commit_sha, profile, tenant_id) VALUES ($1,$2,$3,$4,'syntax',$5) RETURNING id",
+    ['https://github.com/' + repository + '/pull/0', owner, repo, commit, LOCAL_TENANT]
   );
   return result.rows[0].id;
 }
