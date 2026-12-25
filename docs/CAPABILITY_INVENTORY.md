@@ -9,7 +9,7 @@ A module listed here exists in source; it is not a claim that it is production-q
 | --- | --- | --- |
 | `lib/access-mode.mjs` | `localAccessPermitted` | 7 |
 | `lib/approved-execution.mjs` | `executeApprovedSyntax` | 66 |
-| `lib/capability-approvals.mjs` | `actionDigest`, `appendExecutionEvent`, `approvalStatus`, `canonicalAction`, `consumeApproval`, `consumeApprovalWithEvent`, `decideApproval`, `lastExecutionEventHash`, `openApprovalDb`, `recoverInterruptedExecutions`, `requestApproval`, `verifyExecutionChain` | 148 |
+| `lib/capability-approvals.mjs` | `actionDigest`, `appendExecutionEvent`, `approvalStatus`, `canonicalAction`, `consumeApproval`, `consumeApprovalWithEvent`, `decideApproval`, `lastExecutionEventHash`, `openApprovalDb`, `recoverInterruptedExecutions`, `requestApproval`, `verifyExecutionChain` | 150 |
 | `lib/capability-state.mjs` | `CAPABILITY`, `capabilityState`, `hostSnapshot` | 29 |
 | `lib/claw-commands.js` | `HELP`, `parseClawCommand` | 28 |
 | `lib/desk.js` | `getPool`, `validateDesk` | 22 |
