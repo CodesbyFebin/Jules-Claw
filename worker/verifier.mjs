@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import {
   containerNameFor, gitEnvironment, parseRepositoryBudget, measureCountObjects,
   assertRepositoryBudget, parseDiskUsage, parsePinnedImage, DEFAULT_EXECUTION_TIMEOUT_MS,
+  exceedsByteBudget, repositoryPreflight,
 } from './policy.mjs';
 import { claimJob, heartbeatJob, cancellationRequested, finishJob, recoverStaleJobs, startLeaseHeartbeat } from './leases.mjs';
 import { assertWorkerDatabaseRole } from './database-role.mjs';
@@ -25,6 +26,9 @@ const pollMs = 3000;
 const outputLimit = 32000;
 const workerId = randomUUID();
 const heartbeatMs = 5000;
+// Consecutive heartbeat errors that end the attempt: ownership can no longer
+// be proven, so the worker stops rather than finishing a job it may not own.
+const heartbeatFailureLimit = Number(process.env.VERIFIER_HEARTBEAT_FAILURES || 3);
 const executionTimeoutMs = DEFAULT_EXECUTION_TIMEOUT_MS;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -79,8 +83,9 @@ async function verify(job) {
   const beat = startLeaseHeartbeat({
     heartbeat: () => heartbeatJob(pool, job, workerId),
     intervalMs: heartbeatMs,
-    onLost: () => {
-      process.stderr.write(`Job ${job.id} attempt ${job.attempts}: lease ownership lost; stopping execution\n`);
+    maxConsecutiveErrors: heartbeatFailureLimit,
+    onLost: reason => {
+      process.stderr.write(`Job ${job.id} attempt ${job.attempts}: ${reason}; stopping execution\n`);
       ownershipLost = true;
       stop.abort();
     },
@@ -90,19 +95,45 @@ async function verify(job) {
   try {
     const repo = 'https://github.com/' + job.repo_owner + '/' + job.repo_name + '.git';
     const gitEnv = gitEnvironment(temp);
-    // The API resolves this SHA from GitHub; the worker never executes user-provided shell.
-    for (const args of [
-      ['init', temp],
-      ['-C', temp, 'remote', 'add', 'origin', repo],
-      ['-C', temp, 'fetch', '--depth=1', '--no-tags', 'origin', job.commit_sha],
-      ['-C', temp, 'checkout', '--detach', 'FETCH_HEAD'],
-    ]) {
-      if (ownershipLost) return;
-      if (await cancellationRequested(pool, job)) { await finishJob(pool, job, workerId, 'cancelled', result); return; }
-      const step = await run('git', args, { timeout: 60000, env: gitEnv, signal: stop.signal });
-      if (ownershipLost) return;
-      if (step.code !== 0) throw new Error('Git retrieval failed: ' + step.stderr.slice(-2000));
+    // Pre-fetch budget: an oversized repository is refused before any object
+    // is transferred. A GitHub rate-limit answer is tolerated because the
+    // during-fetch disk watchdog below still bounds the transfer.
+    try {
+      await repositoryPreflight({
+        owner: job.repo_owner, repo: job.repo_name, budget: repoBudget, token: process.env.GITHUB_TOKEN || null,
+      });
+    } catch (error) {
+      if (error.status === 403 || error.status === 429) process.stderr.write('Repository preflight skipped: GitHub status ' + error.status + '\n');
+      else throw new Error('Repository preflight refused: ' + error.message);
     }
+    // The API resolves this SHA from GitHub; the worker never executes user-provided shell.
+    let fetchOverBudget = false;
+    const growth = setInterval(async () => {
+      if (fetchOverBudget) return;
+      try {
+        const usage = await run('du', ['-sb', temp], { timeout: 5000, signal: stop.signal });
+        if (usage.code === 0 && exceedsByteBudget(parseDiskUsage(usage.stdout), repoBudget)) {
+          fetchOverBudget = true;
+          process.stderr.write(`Job ${job.id}: repository exceeded the byte budget during fetch; aborting\n`);
+          stop.abort();
+        }
+      } catch { /* a transient measurement failure is retried on the next tick */ }
+    }, 500);
+    try {
+      for (const args of [
+        ['init', temp],
+        ['-C', temp, 'remote', 'add', 'origin', repo],
+        ['-C', temp, 'fetch', '--depth=1', '--no-tags', 'origin', job.commit_sha],
+        ['-C', temp, 'checkout', '--detach', 'FETCH_HEAD'],
+      ]) {
+        if (ownershipLost) return;
+        if (await cancellationRequested(pool, job)) { await finishJob(pool, job, workerId, 'cancelled', result); return; }
+        const step = await run('git', args, { timeout: 60000, env: gitEnv, signal: stop.signal });
+        if (ownershipLost) return;
+        if (fetchOverBudget) throw new Error('Repository exceeds verification byte budget (aborted during fetch)');
+        if (step.code !== 0) throw new Error('Git retrieval failed: ' + step.stderr.slice(-2000));
+      }
+    } finally { clearInterval(growth); }
     if (ownershipLost) return;
 
     // Explicit repository budgets: transfer size and object count are bounded
@@ -160,10 +191,13 @@ async function verify(job) {
       result = { ...result, stderr: (result.stderr + '\nContainer cleanup failed; the container may still be running: ' + cleanup.stderr).slice(-outputLimit) };
     }
     const status = !cleanup.ok ? 'infra_failure' : (result.code === 0 ? 'passed' : 'failed');
-    await finishJob(pool, job, workerId, status, result);
+    if (!(await finishJob(pool, job, workerId, status, result))) {
+      process.stderr.write(`Job ${job.id} attempt ${job.attempts}: result refused; lease expired or ownership changed\n`);
+    }
   } catch (error) {
     if (!ownershipLost) {
-      await finishJob(pool, job, workerId, 'infra_failure', { ...result, stderr: (result.stderr + '\n' + error.message).slice(-outputLimit) });
+      const recorded = await finishJob(pool, job, workerId, 'infra_failure', { ...result, stderr: (result.stderr + '\n' + error.message).slice(-outputLimit) });
+      if (!recorded) process.stderr.write(`Job ${job.id} attempt ${job.attempts}: failure result refused; lease expired or ownership changed\n`);
     }
   } finally {
     beat.stop();

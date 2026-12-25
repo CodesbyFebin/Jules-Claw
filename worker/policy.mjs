@@ -73,3 +73,37 @@ export function parsePinnedImage(reference) {
   }
   return reference;
 }
+
+export function exceedsByteBudget(bytes, budget) {
+  return Number.isFinite(bytes) && bytes > budget.bytes;
+}
+
+// Pre-fetch repository budget: GitHub reports the repository size in KiB, so
+// an oversized repository is refused before a single object is transferred.
+// Rate limiting (403/429) is reported with a status the caller may tolerate,
+// because the during-fetch disk watchdog still bounds the transfer.
+export async function repositoryPreflight({ owner, repo, budget, fetchImpl = globalThis.fetch, token = null, timeoutMs = 15000 }) {
+  if (typeof fetchImpl !== 'function') throw new Error('Repository preflight requires fetch');
+  if (!/^[A-Za-z0-9_.-]+$/.test(owner || '') || !/^[A-Za-z0-9_.-]+$/.test(repo || '')) throw new Error('Invalid repository for preflight');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl('https://api.github.com/repos/' + owner + '/' + repo, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'open-web-llm-worker',
+        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      },
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    if (!res.ok) throw Object.assign(new Error('Repository preflight failed with GitHub status ' + res.status), { status: res.status });
+    const data = await res.json();
+    const sizeBytes = Number(data?.size) * 1024;
+    if (!Number.isFinite(sizeBytes)) throw new Error('Repository preflight returned no size');
+    if (exceedsByteBudget(sizeBytes, budget)) {
+      throw new Error(`Repository exceeds verification byte budget before fetch (${sizeBytes} > ${budget.bytes})`);
+    }
+    return { sizeBytes };
+  } finally { clearTimeout(timer); }
+}

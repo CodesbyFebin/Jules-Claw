@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   containerNameFor, gitEnvironment, parseRepositoryBudget, measureCountObjects,
-  assertRepositoryBudget, parseDiskUsage, parsePinnedImage,
+  assertRepositoryBudget, parseDiskUsage, parsePinnedImage, exceedsByteBudget, repositoryPreflight,
 } from '../worker/policy.mjs';
 import {
   claimJob, heartbeatJob, cancellationRequested, finishJob, recoverStaleJobs, startLeaseHeartbeat,
@@ -71,7 +71,8 @@ test('claim, heartbeat, cancel and finish statements are fenced by attempt', asy
   const beat = fakePool([{ rows: [], rowCount: 0 }]);
   assert.equal(await heartbeatJob(beat.pool, job, 'worker-1'), false);
   assert.match(beat.calls[0].sql, /attempts=\$3/);
-  assert.deepEqual(beat.calls[0].args, ['job-1', 'worker-1', 2]);
+  assert.match(beat.calls[0].sql, /heartbeat_at > now\(\) - \$4::interval/);
+  assert.deepEqual(beat.calls[0].args, ['job-1', 'worker-1', 2, '5 minutes']);
 
   const cancel = fakePool([{ rows: [{ cancel_requested: false }], rowCount: 1 }]);
   assert.equal(await cancellationRequested(cancel.pool, job), false);
@@ -79,9 +80,13 @@ test('claim, heartbeat, cancel and finish statements are fenced by attempt', asy
   assert.match(cancel.calls[0].sql, /attempts=\$2/);
 
   const finished = fakePool([{ rows: [], rowCount: 1 }]);
-  await finishJob(finished.pool, job, 'worker-1', 'passed', { code: 0, stdout: 'ok', stderr: '' });
+  assert.equal(await finishJob(finished.pool, job, 'worker-1', 'passed', { code: 0, stdout: 'ok', stderr: '' }), true);
   assert.match(finished.calls[0].sql, /attempts=\$3/);
   assert.match(finished.calls[0].sql, /status='running'/);
+  assert.match(finished.calls[0].sql, /heartbeat_at > now\(\) - \$8::interval/);
+  assert.equal(finished.calls[0].args[7], '5 minutes');
+  // An expired lease cannot be renewed or completed: both statements return no row.
+  assert.equal(await finishJob(fakePool([]).pool, job, 'worker-1', 'passed', { code: 0, stdout: '', stderr: '' }), false);
 
   const stale = fakePool([{ rows: [{ id: 'job-1', attempts: 3 }], rowCount: 1 }]);
   assert.deepEqual(await recoverStaleJobs(stale.pool, { outputLimit: 32000 }), [{ id: 'job-1', attempts: 3 }]);
@@ -104,17 +109,53 @@ test('a heartbeat that loses ownership stops the lease monitor', async () => {
   assert.equal(cleared, 1);
   monitor.stop();
 
+  // A transient heartbeat error is reported but does not stop the run; a
+  // run of consecutive errors means ownership can no longer be proven.
   let errorCount = 0;
   let lostOnError = 0;
+  let lostReason = null;
   let errCallback;
   const errorTimers = { setInterval: fn => { errCallback = fn; return 2; }, clearInterval: () => {} };
   startLeaseHeartbeat({
     heartbeat: async () => { throw new Error('db down'); }, intervalMs: 1,
-    onLost: () => { lostOnError++; }, onError: () => { errorCount++; }, timers: errorTimers,
+    onLost: reason => { lostOnError++; lostReason = reason; }, onError: () => { errorCount++; }, timers: errorTimers,
   });
   await errCallback();
   assert.equal(errorCount, 1);
   assert.equal(lostOnError, 0);
+  await errCallback();
+  assert.equal(lostOnError, 0);
+  await errCallback();
+  assert.equal(lostOnError, 1);
+  assert.equal(lostReason, 'heartbeat_unavailable');
+  await errCallback();
+  assert.equal(lostOnError, 1);
+});
+
+test('repository preflight refuses an oversized repository before fetch', async () => {
+  const budget = { bytes: 1024 * 1024, objects: 1000 };
+  const seen = [];
+  const ok = await repositoryPreflight({
+    owner: 'o', repo: 'r', budget,
+    fetchImpl: async (url, options) => { seen.push({ url, options }); return { ok: true, status: 200, json: async () => ({ size: 512 }) }; },
+  });
+  assert.equal(ok.sizeBytes, 512 * 1024);
+  assert.equal(seen[0].url, 'https://api.github.com/repos/o/r');
+
+  await assert.rejects(repositoryPreflight({
+    owner: 'o', repo: 'r', budget,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ size: 4096 }) }),
+  }), /byte budget before fetch/);
+
+  await assert.rejects(repositoryPreflight({
+    owner: 'o', repo: 'r', budget,
+    fetchImpl: async () => ({ ok: false, status: 403, json: async () => ({}) }),
+  }), error => error.status === 403);
+
+  await assert.rejects(repositoryPreflight({ owner: 'o', repo: 'r', budget, fetchImpl: async () => ({ ok: true, json: async () => ({}) }) }), /no size/);
+  assert.equal(exceedsByteBudget(2 * 1024 * 1024, budget), true);
+  assert.equal(exceedsByteBudget(500, budget), false);
+  assert.equal(exceedsByteBudget(NaN, budget), false);
 });
 
 test('worker database role must be separated by privilege, not by URL string', () => {
