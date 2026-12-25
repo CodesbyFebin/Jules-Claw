@@ -100,6 +100,12 @@ The attached alternate Omega shell offers UI and harness taxonomy ideas, but its
 
 The [NVIDIA integration](docs/NVIDIA_INTEGRATIONS.md) adds an authenticated, static-only SkillSpector adapter. It is **disabled by default**, accepts only skill directories under an operator-configured root, and never installs or executes a skill. OpenShell, NemoClaw and NeMo Agent Toolkit are not yet integrated. This is an independent CodesbyFebin application, not endorsed by NVIDIA.
 
+## RC1 — Security foundation (release candidate, unreleased)
+
+The fifteen findings of the source audit are addressed in [docs/RC1_SECURITY_FOUNDATION.md](docs/RC1_SECURITY_FOUNDATION.md): worker lease fencing and ownership-loss stop, repository budgets, restricted git environment, digest-pinned verifier images, an independent execution watchdog, scoped tenant/user/provider quotas (`migrations/0008_quota_scope.sql`), an atomic approval execution journal, tenant-scoped provider authorization (`migrations/0009_tenant_provider_authorizations.sql`, default deny, admin API `/api/providers`), explicit tenant selection for multi-membership users, and generated capability documentation ([docs/CAPABILITY_INVENTORY.md](docs/CAPABILITY_INVENTORY.md), `npm run docs:capabilities`).
+
+This remains a release candidate: real PostgreSQL RLS qualification, live worker/container runs and live provider credentials are not verified here.
+
 ## Verification limitations
 
 GitHub PR check evidence explicitly reports when GitHub returns more check runs than the first page, so an incomplete list cannot be mistaken for complete CI coverage. Live coding-provider, model gateway, Docker worker, NVIDIA scanner, and native-device flows require separately configured credentials, executors or devices. Passing repository CI does not verify those external systems.
