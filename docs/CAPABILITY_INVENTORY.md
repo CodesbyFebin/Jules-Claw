@@ -8,11 +8,12 @@ A module listed here exists in source; it is not a claim that it is production-q
 | Module | Exported capabilities | Lines |
 | --- | --- | --- |
 | `lib/access-mode.mjs` | `localAccessPermitted` | 7 |
-| `lib/approved-execution.mjs` | `executeApprovedSyntax` | 41 |
-| `lib/capability-approvals.mjs` | `actionDigest`, `appendExecutionEvent`, `approvalStatus`, `canonicalAction`, `consumeApproval`, `consumeApprovalWithEvent`, `decideApproval`, `openApprovalDb`, `recoverInterruptedExecutions`, `requestApproval`, `verifyExecutionChain` | 135 |
+| `lib/approved-execution.mjs` | `executeApprovedSyntax` | 66 |
+| `lib/capability-approvals.mjs` | `actionDigest`, `appendExecutionEvent`, `approvalStatus`, `canonicalAction`, `consumeApproval`, `consumeApprovalWithEvent`, `decideApproval`, `lastExecutionEventHash`, `openApprovalDb`, `recoverInterruptedExecutions`, `requestApproval`, `verifyExecutionChain` | 148 |
 | `lib/capability-state.mjs` | `CAPABILITY`, `capabilityState`, `hostSnapshot` | 29 |
 | `lib/claw-commands.js` | `HELP`, `parseClawCommand` | 28 |
 | `lib/desk.js` | `getPool`, `validateDesk` | 22 |
+| `lib/execution-receipts.mjs` | `RECEIPT_VERSION`, `appendReceipt`, `canonicalize`, `ensureReceiptStore`, `generateSigningKey`, `issueReceipt`, `keyringFromEnv`, `payloadDigest`, `receiptChainHead`, `signReceipt`, `signerFromEnv`, `verifyReceipt`, `verifyReceiptChain` | 173 |
 | `lib/gateway-failover.js` | `configuredModels`, `gatewayUrl`, `localModelConfig`, `modelChain`, `shouldFailover`, `validateChat` | 32 |
 | `lib/github-evidence.js` | `parseGitHubPullRequestUrl`, `pullRequestEvidence`, `summarizeCheckRuns` | 70 |
 | `lib/github-tree.js` | `flattenTree`, `permittedRepository`, `safeRef` | 17 |
@@ -31,9 +32,9 @@ A module listed here exists in source; it is not a claim that it is production-q
 | `lib/tenant-db.mjs` | `LOCAL_TENANT`, `validateTenantId`, `withTenantTransaction` | 35 |
 | `lib/verification.js` | `PROFILES`, `validateJobId`, `validateVerificationJob` | 13 |
 | `worker/database-role.mjs` | `assertWorkerDatabaseRole`, `databaseUsername`, `inspectWorkerDatabaseRole`, `roleProblems` | 45 |
-| `worker/leases.mjs` | `cancellationRequested`, `claimJob`, `finishJob`, `heartbeatJob`, `recoverStaleJobs`, `startLeaseHeartbeat` | 75 |
-| `worker/policy.mjs` | `DEFAULT_EXECUTION_TIMEOUT_MS`, `assertRepositoryBudget`, `containerNameFor`, `gitEnvironment`, `measureCountObjects`, `parseDiskUsage`, `parsePinnedImage`, `parseRepositoryBudget` | 76 |
-| `worker/verifier.mjs` | — | 196 |
+| `worker/leases.mjs` | `LEASE_STALE_AFTER`, `cancellationRequested`, `claimJob`, `finishJob`, `heartbeatJob`, `recoverStaleJobs`, `startLeaseHeartbeat` | 100 |
+| `worker/policy.mjs` | `DEFAULT_EXECUTION_TIMEOUT_MS`, `assertRepositoryBudget`, `containerNameFor`, `exceedsByteBudget`, `gitEnvironment`, `measureCountObjects`, `parseDiskUsage`, `parsePinnedImage`, `parseRepositoryBudget`, `repositoryPreflight` | 110 |
+| `worker/verifier.mjs` | — | 230 |
 
 ## API routes
 
@@ -84,6 +85,7 @@ A module listed here exists in source; it is not a claim that it is production-q
 | `tests/capability-docs.test.mjs` |
 | `tests/claw-commands.test.mjs` |
 | `tests/desk.test.mjs` |
+| `tests/execution-receipts.test.mjs` |
 | `tests/github-evidence.test.mjs` |
 | `tests/integrations.test.mjs` |
 | `tests/jules.test.mjs` |
@@ -95,6 +97,7 @@ A module listed here exists in source; it is not a claim that it is production-q
 | `tests/provider-authorization.test.mjs` |
 | `tests/quotas-concurrency.test.mjs` |
 | `tests/quotas.test.mjs` |
+| `tests/recovery-concurrency.test.mjs` |
 | `tests/request-identity.test.mjs` |
 | `tests/self-hosted-auth.test.mjs` |
 | `tests/skill-supply-chain.test.mjs` |

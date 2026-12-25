@@ -17,7 +17,8 @@
     "test:leases": "node tests/lease-integration.mjs",
     "check:worker": "node --check worker/verifier.mjs && node --check worker/policy.mjs && node --check worker/leases.mjs && node --check worker/database-role.mjs && node --check worker/syntax-check.mjs && node --check worker/node-tests.mjs",
     "receipt:key": "node scripts/receipt-key.mjs",
-    "receipt:verify": "node scripts/verify-receipts.mjs"
+    "receipt:verify": "node scripts/verify-receipts.mjs",
+    "sbom": "npm sbom --sbom-format cyclonedx"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.7",
