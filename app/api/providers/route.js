@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 function fail(e) {
-  if (e.status === 400) return Response.json({ error: e.message }, { status: 400 });
+  if ([400, 401, 403, 409].includes(e.status)) return Response.json({ error: e.message }, { status: e.status });
   return Response.json({ error: e.status === 503 ? e.message : 'Provider authorization storage unavailable' }, { status: e.status || 503 });
 }
 

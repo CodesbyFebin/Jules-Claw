@@ -45,10 +45,12 @@ test('scoped budgets are charged together in one atomic statement', async () => 
   ], 3600, now);
   assert.equal(result.allowed, true);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].args[1].length, 3);
-  assert.deepEqual(calls[0].args[2], [30, 10, 60]);
-  assert.equal(calls[0].args[3].toISOString(), '2026-10-23T10:00:00.000Z');
-  assert.match(calls[0].sql, /unnest\(\$2::text\[\], \$3::integer\[\]\)/);
+  const limits = JSON.parse(calls[0].args[1]);
+  assert.equal(Object.keys(limits).length, 3);
+  assert.deepEqual(Object.values(limits), [30, 10, 60]);
+  assert.equal(calls[0].args[2].toISOString(), '2026-10-23T10:00:00.000Z');
+  assert.match(calls[0].sql, /jsonb_each_text\(\$2::jsonb\)/);
+  assert.match(calls[0].sql, /ON CONFLICT \(operation, scope, window_start\) DO UPDATE/);
 
   const blocked = await consumeScopedQuotas({ query: async () => ({ rows: [{ consumed: 0, requested: 3, blocked: true }] }) },
     'verify_enqueue', [{ scope: 'tenant:a', limit: 1 }]);
