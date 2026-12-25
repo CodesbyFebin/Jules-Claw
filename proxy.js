@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { localAccessPermitted } from './lib/access-mode.mjs';
+import { providerForPath } from './lib/provider-authorization.mjs';
 
 function equalSecrets(a, b) {
   const left = new TextEncoder().encode(a);
@@ -12,11 +13,11 @@ function equalSecrets(a, b) {
 
 export function proxy(request) {
   if (!localAccessPermitted(process.env, request.nextUrl.hostname)) {
-    return new NextResponse('Jules Claw is local-only until multi-user authentication is installed', { status: 503 });
+    return new NextResponse('Open Web LLM is local-only until multi-user authentication is installed', { status: 503 });
   }
   const configured = process.env.OPEN_JULES_PASSWORD;
   if (!configured || configured.length < 16) {
-    return new NextResponse('Jules Claw is locked: configure OPEN_JULES_PASSWORD (16+ characters)', { status: 503 });
+    return new NextResponse('Open Web LLM is locked: configure OPEN_JULES_PASSWORD (16+ characters)', { status: 503 });
   }
   const header = request.headers.get('authorization') || '';
   let valid = false;
@@ -30,7 +31,7 @@ export function proxy(request) {
   if (!valid) {
     return new NextResponse('Authentication required', {
       status: 401,
-      headers: { 'WWW-Authenticate': 'Basic realm="Jules Claw", charset="UTF-8"', 'Cache-Control': 'no-store' },
+      headers: { 'WWW-Authenticate': 'Basic realm="Open Web LLM", charset="UTF-8"', 'Cache-Control': 'no-store' },
     });
   }
   // Provider integrations and shared worker routes are not yet proven safe
@@ -38,10 +39,13 @@ export function proxy(request) {
   // than treating a signed-in user as authorized to access global resources.
   if (process.env.JULES_AUTH_ENABLED === 'true' && request.nextUrl.pathname.startsWith('/api/')) {
     const path = request.nextUrl.pathname;
-    const approved = path.startsWith('/api/auth/') || path === '/api/desk' ||
-      path === '/api/memory' || path === '/api/verification' ||
+    const tenantScoped = path.startsWith('/api/auth/') || path === '/api/desk' ||
+      path === '/api/memory' || path === '/api/verification' || path === '/api/providers' ||
       /^\/api\/verification\/[0-9a-f-]{36}$/.test(path);
-    if (!approved) return NextResponse.json({ error: 'Integration unavailable until tenant qualification' }, { status: 503 });
+    // Provider routes are allowed through only because each one calls
+    // requireProviderAccess (tenant-scoped provider grant, default deny).
+    const providerScoped = providerForPath(path) !== null;
+    if (!tenantScoped && !providerScoped) return NextResponse.json({ error: 'Route is not tenant-qualified' }, { status: 503 });
   }
   if (request.nextUrl.pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
     const origin = request.headers.get('origin');

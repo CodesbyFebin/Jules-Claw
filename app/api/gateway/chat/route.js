@@ -1,8 +1,11 @@
 import { configuredModels, validateChat, modelChain, shouldFailover, gatewayUrl, localModelConfig } from '../../../../lib/gateway-failover';
 import { capabilityState, hostSnapshot, CAPABILITY } from '../../../../lib/capability-state.mjs';
+import { requireProviderAccess } from '../../../../lib/provider-guard.mjs';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export async function POST(request) {
+  try { await requireProviderAccess(request, 'gateway', 'execute'); }
+  catch (e) { return Response.json({ error: e.message }, { status: e.status || 503 }); }
   let url, local;
   try {
     url = process.env.GATEWAY_BASE_URL && process.env.GATEWAY_API_KEY ? gatewayUrl(process.env.GATEWAY_BASE_URL) : null;

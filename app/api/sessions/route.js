@@ -1,7 +1,9 @@
 import { jules, failure } from '../../../lib/jules';
+import { requireProviderAccess } from '../../../lib/provider-guard.mjs';
 
 export async function GET(request) {
   try {
+    await requireProviderAccess(request, 'jules', 'read');
     const token = new URL(request.url).searchParams.get('pageToken');
     const params = new URLSearchParams({ pageSize: '30' });
     if (token) params.set('pageToken', token);
@@ -11,6 +13,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    await requireProviderAccess(request, 'jules', 'execute');
     const body = await request.json();
     if (typeof body.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > 20000) {
       return Response.json({ error: 'A prompt of 1–20000 characters is required' }, { status: 400 });

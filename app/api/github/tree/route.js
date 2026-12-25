@@ -1,9 +1,12 @@
 import { permittedRepository, safeRef, flattenTree } from '../../../../lib/github-tree';
+import { requireProviderAccess } from '../../../../lib/provider-guard.mjs';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 // In-process budget is a defense-in-depth guard, not a distributed rate limiter.
 const budget = new Map();
 export async function GET(request) {
+  try { await requireProviderAccess(request, 'github', 'read'); }
+  catch (e) { return Response.json({ error: e.message }, { status: e.status || 503 }); }
   const p = new URL(request.url).searchParams;
   const repo = p.get('repo') || 'CodesbyFebin/Jules-Claw';
   const ref = p.get('ref') || 'main';

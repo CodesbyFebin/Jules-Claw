@@ -1,8 +1,11 @@
 import { inspectSkillSubmission, listSkillSources } from '../../../../lib/skill-supply-chain.mjs';
+import { requireProviderAccess } from '../../../../lib/provider-guard.mjs';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request) {
+  try { await requireProviderAccess(request, 'skills', 'read'); }
+  catch (e) { return Response.json({ error: e.message }, { status: e.status || 503 }); }
   return Response.json({
     sources: listSkillSources(),
     status: 'research_catalog_only',
@@ -11,6 +14,8 @@ export async function GET() {
 }
 
 export async function POST(request) {
+  try { await requireProviderAccess(request, 'skills', 'execute'); }
+  catch (e) { return Response.json({ error: e.message }, { status: e.status || 503 }); }
   // Explicit opt-in: the caller supplies already-reviewed Markdown, not an arbitrary URL.
   if (process.env.JULES_SKILL_PREFLIGHT_ENABLED !== 'true') {
     return Response.json({ error: 'Skill preflight is disabled' }, { status: 503 });
