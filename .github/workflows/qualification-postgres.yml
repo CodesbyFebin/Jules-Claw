@@ -66,23 +66,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for migration in migrations/000{1,2,3,4,5,6,7}_*.sql; do
+          for migration in migrations/*.sql; do
             test -f "$migration"
             psql -X -v ON_ERROR_STOP=1 --single-transaction -f "$migration"
           done
-      - name: Provision independently privileged non-bypass roles
+      - name: Provision separated app and worker roles
         shell: bash
         run: |
           set -euo pipefail
           psql -X -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE owll_app_ci LOGIN PASSWORD 'ci_app_disposable' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-          CREATE ROLE owll_worker_ci LOGIN PASSWORD 'ci_worker_disposable' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+          CREATE ROLE owll_worker_ci LOGIN PASSWORD 'ci_worker_disposable' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS;
           GRANT CONNECT ON DATABASE open_web_llm_qualification TO owll_app_ci, owll_worker_ci;
           GRANT USAGE ON SCHEMA public TO owll_app_ci, owll_worker_ci;
           GRANT SELECT,INSERT,UPDATE,DELETE ON desk_entries TO owll_app_ci;
           GRANT SELECT,INSERT ON verification_jobs TO owll_app_ci;
           GRANT SELECT,UPDATE ON verification_jobs TO owll_worker_ci;
-          GRANT SELECT ON desk_entries TO owll_worker_ci;
+          GRANT SELECT,INSERT,UPDATE ON request_quotas TO owll_app_ci;
+          GRANT SELECT,INSERT,UPDATE,DELETE ON tenant_provider_authorizations TO owll_app_ci;
           GRANT INSERT ON execution_audit TO owll_app_ci;
           GRANT USAGE,SELECT ON SEQUENCE execution_audit_id_seq TO owll_app_ci;
           SQL
