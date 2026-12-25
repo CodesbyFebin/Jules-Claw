@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Independently verifies the signed execution-receipt chain in the approval DB.
 // Usage: node scripts/verify-receipts.mjs [--db path] [--keys '<json>' | --keys-file path]
-// Exits 0 only when every receipt verifies against the keyring and the chain is intact.
+//                                          [--checkpoint path]
+// Exits 0 only when every receipt verifies against the keyring, the chain is
+// intact and (when given) the signed checkpoint anchors the chain head.
 import { readFileSync } from 'node:fs';
 import { openApprovalDb } from '../lib/capability-approvals.mjs';
 import { verifyReceiptChain, keyringFromEnv } from '../lib/execution-receipts.mjs';
@@ -16,9 +18,10 @@ if (!keyring || typeof keyring !== 'object' || !Object.keys(keyring).length) {
   process.stderr.write('A public keyring is required: JULES_RECEIPT_KEYS, --keys or --keys-file\n');
   process.exit(2);
 }
+const checkpoint = option('--checkpoint') ? JSON.parse(readFileSync(option('--checkpoint'), 'utf8')) : undefined;
 const db = openApprovalDb(dbPath);
 try {
-  const result = verifyReceiptChain(db, keyring);
-  process.stdout.write(JSON.stringify({ db: dbPath, ...result }) + '\n');
+  const result = verifyReceiptChain(db, keyring, checkpoint ? { checkpoint } : {});
+  process.stdout.write(JSON.stringify({ db: dbPath, checkpoint: Boolean(checkpoint), ...result }) + '\n');
   process.exitCode = result.valid ? 0 : 1;
 } finally { db.close(); }

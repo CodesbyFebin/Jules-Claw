@@ -8,12 +8,13 @@ A module listed here exists in source; it is not a claim that it is production-q
 | Module | Exported capabilities | Lines |
 | --- | --- | --- |
 | `lib/access-mode.mjs` | `localAccessPermitted` | 7 |
-| `lib/approved-execution.mjs` | `executeApprovedSyntax` | 66 |
-| `lib/capability-approvals.mjs` | `actionDigest`, `appendExecutionEvent`, `approvalStatus`, `canonicalAction`, `consumeApproval`, `consumeApprovalWithEvent`, `decideApproval`, `lastExecutionEventHash`, `openApprovalDb`, `recoverInterruptedExecutions`, `requestApproval`, `verifyExecutionChain` | 150 |
+| `lib/approved-execution.mjs` | `executeApprovedSyntax` | 113 |
+| `lib/capability-approvals.mjs` | `actionDigest`, `appendExecutionEvent`, `approvalStatus`, `canonicalAction`, `consumeApproval`, `consumeApprovalWithEvent`, `decideApproval`, `insertExecutionEvent`, `lastExecutionEventHash`, `openApprovalDb`, `recoverInterruptedExecutions`, `requestApproval`, `verifyExecutionChain` | 150 |
 | `lib/capability-state.mjs` | `CAPABILITY`, `capabilityState`, `hostSnapshot` | 29 |
 | `lib/claw-commands.js` | `HELP`, `parseClawCommand` | 28 |
+| `lib/commit-binding.mjs` | `verifyCommitBinding` | 41 |
 | `lib/desk.js` | `getPool`, `validateDesk` | 22 |
-| `lib/execution-receipts.mjs` | `RECEIPT_VERSION`, `appendReceipt`, `canonicalize`, `ensureReceiptStore`, `generateSigningKey`, `issueReceipt`, `keyringFromEnv`, `payloadDigest`, `receiptChainHead`, `signReceipt`, `signerFromEnv`, `verifyReceipt`, `verifyReceiptChain` | 173 |
+| `lib/execution-receipts.mjs` | `CAPABILITIES`, `RECEIPT_VERSION`, `activeSigningKeyId`, `appendReceipt`, `canonicalize`, `createCheckpoint`, `ensureReceiptStore`, `generateSigningKey`, `insertReceiptInTransaction`, `issueReceipt`, `keyringForSigner`, `keyringFromEnv`, `normalizeKeyring`, `payloadDigest`, `publicKeyFromPrivate`, `receiptChainHead`, `receiptsRequired`, `revokeSigningKey`, `rotateSigningKey`, `signReceipt`, `signerFromEnv`, `validateReceiptShape`, `verifyCheckpoint`, `verifyReceipt`, `verifyReceiptChain` | 309 |
 | `lib/gateway-failover.js` | `configuredModels`, `gatewayUrl`, `localModelConfig`, `modelChain`, `shouldFailover`, `validateChat` | 32 |
 | `lib/github-evidence.js` | `parseGitHubPullRequestUrl`, `pullRequestEvidence`, `summarizeCheckRuns` | 70 |
 | `lib/github-tree.js` | `flattenTree`, `permittedRepository`, `safeRef` | 17 |

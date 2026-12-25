@@ -24,7 +24,7 @@ process.stdout.write(JSON.stringify({
   env: {
     JULES_RECEIPT_SIGNING_KEY_FILE: out,
     JULES_RECEIPT_KEY_ID: keyId,
-    JULES_RECEIPT_KEYS: JSON.stringify({ [keyId]: key.publicKey }),
+    JULES_RECEIPT_KEYS: JSON.stringify({ [keyId]: { publicKey: key.publicKey, status: 'active', activatedAt: Date.now() } }),
   },
-  note: 'Keep the key file private. Publish only the JULES_RECEIPT_KEYS public keyring; rotate by adding the new key to the ring and changing JULES_RECEIPT_KEY_ID.',
+  note: 'Keep the key file private. Publish only the JULES_RECEIPT_KEYS public keyring. Rotate with rotateSigningKey (old key -> retired, still verifies), revoke with revokeSigningKey (verification fails).',
 }, null, 2) + '\n');
