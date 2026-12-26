@@ -40,8 +40,8 @@ export function proxy(request) {
   if (process.env.JULES_AUTH_ENABLED === 'true' && request.nextUrl.pathname.startsWith('/api/')) {
     const path = request.nextUrl.pathname;
     const tenantScoped = path.startsWith('/api/auth/') || path === '/api/desk' ||
-      path === '/api/memory' || path === '/api/verification' || path === '/api/providers' ||
-      /^\/api\/verification\/[0-9a-f-]{36}$/.test(path);
+      path === '/api/memory' || path === '/api/verification' || path === '/api/providers' || path === '/api/runs' ||
+      /^\/api\/verification\/[0-9a-f-]{36}$/.test(path) || /^\/api\/runs\/[0-9a-f-]{36}$/.test(path);
     // Provider routes are allowed through only because each one calls
     // requireProviderAccess (tenant-scoped provider grant, default deny).
     const providerScoped = providerForPath(path) !== null;

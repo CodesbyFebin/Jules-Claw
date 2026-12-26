@@ -99,6 +99,17 @@ try {
     error => error.code === '42501'
   );
 
+  // Durable agent runs are tenant-scoped with RLS on the run and its steps.
+  const runA = await scoped(app, tenantA,
+    "INSERT INTO agent_runs(tenant_id, kind, input_json) VALUES ($1,'verify.pr','{}'::jsonb) RETURNING id", [tenantA]);
+  await scoped(app, tenantA, 'INSERT INTO agent_run_steps(run_id, seq, name) VALUES ($1,0,\'resolve-pr\')', [runA.rows[0].id]);
+  assert.equal((await scoped(app, tenantB, 'SELECT id FROM agent_runs WHERE id=$1', [runA.rows[0].id])).rowCount, 0);
+  assert.equal((await scoped(app, tenantB, 'SELECT seq FROM agent_run_steps WHERE run_id=$1', [runA.rows[0].id])).rowCount, 0);
+  await assert.rejects(
+    scoped(app, tenantB, "INSERT INTO agent_runs(tenant_id, kind, input_json) VALUES ($1,'verify.pr','{}'::jsonb)", [tenantA]),
+    error => error.code === '42501'
+  );
+
   // Scoped quotas: one tenant's bucket does not consume another tenant's.
   const { consumeQuota, quotaScope } = await import('../lib/quotas.js');
   const quotaInstant = new Date('2026-10-23T12:01:01Z');
@@ -118,7 +129,8 @@ try {
     policies: policies.rows.map(p => p.relname),
     accounts: principals.rows.map(p => p.rolname),
     providerAuthorization: 'tenant-scoped default deny',
-    quotaScope: 'tenant-scoped'
+    quotaScope: 'tenant-scoped',
+    durableRuns: 'tenant-scoped'
   }) + '\n');
 } finally {
   await Promise.allSettled([app.end(), worker.end(), admin.end()]);

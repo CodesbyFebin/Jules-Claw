@@ -165,7 +165,20 @@ try {
   assert.equal(jobsA.status, 200);
   assert.equal((await jobsA.json()).jobs.length, 0);
 
-  // 7. Route surface that is not tenant-qualified stays closed in identity staging.
+  // 7. Durable agent runs are tenant-scoped.
+  const runCreated = await call('/api/runs', { cookie: alice.cookie, method: 'POST', body: { kind: 'verify.pr', input: { pullRequestUrl: 'https://github.com/a/b/pull/1' } } });
+  assert.equal(runCreated.status, 201);
+  const run = (await runCreated.json()).run;
+  const runsA = await (await call('/api/runs', { cookie: alice.cookie })).json();
+  assert(runsA.runs.some(item => item.id === run.id), 'tenant A cannot see its own run');
+  const runsB = await (await call('/api/runs', { cookie: bob.cookie })).json();
+  assert.equal(runsB.runs.some(item => item.id === run.id), false, 'tenant B saw tenant A run');
+  assert.equal((await call('/api/runs/' + run.id, { cookie: bob.cookie })).status, 404, 'tenant B read tenant A run');
+  const runDetail = await call('/api/runs/' + run.id, { cookie: alice.cookie });
+  assert.equal(runDetail.status, 200);
+  assert.equal((await runDetail.json()).steps.length, 3, 'run steps were not recorded');
+
+  // 8. Route surface that is not tenant-qualified stays closed in identity staging.
   assert.equal((await call('/api/capabilities?id=' + randomUUID(), { cookie: alice.cookie })).status, 503);
 
   process.stdout.write(JSON.stringify({
@@ -174,7 +187,7 @@ try {
     tenants: 2,
     checks: ['session_required', 'tampered_cookie_refused', 'desk_isolation', 'forged_tenant_header_refused',
       'own_tenant_selection', 'forged_user_header_ignored', 'memory_isolation', 'provider_grant_isolation',
-      'verification_scope', 'unqualified_route_closed'],
+      'verification_scope', 'run_isolation', 'unqualified_route_closed'],
   }) + '\n');
 } catch (error) {
   process.stderr.write('Cross-tenant HTTP qualification failed: ' + (error && error.message) + '\n');

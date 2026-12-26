@@ -22,6 +22,7 @@ A module listed here exists in source; it is not a claim that it is production-q
 | `lib/local-memory.mjs` | `forget`, `openMemory`, `openMemoryForTenant`, `recall`, `remember`, `validateMemory` | 75 |
 | `lib/nvidia-integration.mjs` | `nvidiaCapabilities`, `parseSkillSpectorReport`, `resolveSkillDirectory`, `runBounded`, `scanLocalSkill`, `validateSkillName` | 94 |
 | `lib/openshell-adapter.mjs` | `buildOpenShellArgs`, `openShellStatus`, `runOpenShellProfile` | 83 |
+| `lib/orchestration.mjs` | `LEASE_STALE_AFTER`, `MAX_ATTEMPTS`, `RUN_STATUSES`, `WORKFLOWS`, `cancelRun`, `claimRun`, `completeStep`, `createRun`, `executeRun`, `failStep`, `finishRun`, `getRun`, `heartbeatRun`, `listRuns`, `nextPendingStep`, `recoverStaleRuns`, `startStep`, `stepsFor`, `validateRunInput` | 205 |
 | `lib/provider-authorization.mjs` | `PROVIDERS`, `authorizeProvider`, `listProviderAuthorizations`, `providerAuthorized`, `providerForPath`, `revokeProvider`, `validateProvider` | 65 |
 | `lib/provider-guard.mjs` | `requireProviderAccess` | 19 |
 | `lib/quotas.js` | `consumeQuota`, `consumeScopedQuotas`, `quotaScope` | 91 |
@@ -52,6 +53,8 @@ A module listed here exists in source; it is not a claim that it is production-q
 | `/api/integrations/skills` | GET, POST |
 | `/api/memory` | GET, POST |
 | `/api/providers` | DELETE, GET, POST |
+| `/api/runs/[id]` | DELETE, GET |
+| `/api/runs` | GET, POST |
 | `/api/sessions/[id]/activities` | GET |
 | `/api/sessions/[id]/approve` | POST |
 | `/api/sessions/[id]/message` | POST |
@@ -75,6 +78,7 @@ A module listed here exists in source; it is not a claim that it is production-q
 | `migrations/0007_tenant_verification.sql` | Stop old workers and deploy tenant-scoped routes before this migration. |
 | `migrations/0008_quota_scope.sql` | Apply before deploying the scoped quota helper. |
 | `migrations/0009_tenant_provider_authorizations.sql` | Apply before deploying the tenant-scoped provider guards. |
+| `migrations/0010_agent_runs.sql` | Durable agent workflow runs. A run is a small state machine stored in |
 
 ## Tests
 
@@ -94,6 +98,7 @@ A module listed here exists in source; it is not a claim that it is production-q
 | `tests/local-first.test.mjs` |
 | `tests/nvidia-integration.test.mjs` |
 | `tests/openshell-adapter.test.mjs` |
+| `tests/orchestration.test.mjs` |
 | `tests/pinned-fetch.test.mjs` |
 | `tests/provider-authorization.test.mjs` |
 | `tests/quotas-concurrency.test.mjs` |

@@ -83,6 +83,8 @@ jobs:
           GRANT SELECT,INSERT ON verification_jobs TO owll_app_ci;
           GRANT SELECT,UPDATE ON verification_jobs TO owll_worker_ci;
           GRANT SELECT,INSERT,UPDATE ON request_quotas TO owll_app_ci;
+          GRANT SELECT,INSERT,UPDATE,DELETE ON agent_runs TO owll_app_ci;
+          GRANT SELECT,INSERT,UPDATE,DELETE ON agent_run_steps TO owll_app_ci;
           GRANT SELECT,INSERT,UPDATE,DELETE ON tenant_provider_authorizations TO owll_app_ci;
           GRANT INSERT ON execution_audit TO owll_app_ci;
           GRANT USAGE,SELECT ON SEQUENCE execution_audit_id_seq TO owll_app_ci;
