@@ -3,6 +3,11 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -27,8 +32,26 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm audit --omit=dev --audit-level=high
+      - name: Generate CycloneDX SBOM
+        run: npm sbom --sbom-format cyclonedx > "$RUNNER_TEMP/sbom.cdx.json"
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: ${{ runner.temp }}/sbom.cdx.json
+      - name: Attest SBOM build provenance
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ runner.temp }}/sbom.cdx.json
       - run: npm test
-      - run: npm run benchmark
+      - name: Reproducible benchmark (3 repeats)
+        run: npm run benchmark -- --repeats 3 --out "$RUNNER_TEMP/benchmark.json"
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-report
+          path: ${{ runner.temp }}/benchmark.json
       - run: npm run test:leases
         env:
           TEST_DATABASE_URL: postgresql://postgres:ci_test_only@localhost:5432/openjules_test
@@ -36,9 +59,12 @@ jobs:
       - run: npm run build
         env:
           OPEN_JULES_PASSWORD: ci-only-password-not-for-deployment
-      - name: Build isolated verifier
-        run: docker build -t open-jules-verifier:ci ./worker
+      - name: Build isolated verifier and pin its digest
+        id: verifier_image
+        run: |
+          docker build -t open-jules-verifier:ci ./worker
+          echo "digest=$(docker inspect --format='{{.Id}}' open-jules-verifier:ci)" >> "$GITHUB_OUTPUT"
       - name: Run isolated syntax check
-        run: docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --cpus 1 --user 1000:1000 --tmpfs /tmp:rw,noexec,nosuid,size=64m --mount type=bind,source=$PWD/worker/fixtures,target=/work,readonly --workdir /work open-jules-verifier:ci node /opt/verifier/syntax-check.mjs
+        run: docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --cpus 1 --user 1000:1000 --tmpfs /tmp:rw,noexec,nosuid,size=64m --mount type=bind,source=$PWD/worker/fixtures,target=/work,readonly --workdir /work open-jules-verifier:ci@${{ steps.verifier_image.outputs.digest }} node /opt/verifier/syntax-check.mjs
       - name: Run isolated Node tests
-        run: docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --cpus 1 --user 1000:1000 --tmpfs /tmp:rw,noexec,nosuid,size=64m --mount type=bind,source=$PWD/worker/fixtures,target=/work,readonly --workdir /work open-jules-verifier:ci node /opt/verifier/node-tests.mjs
+        run: docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m --cpus 1 --user 1000:1000 --tmpfs /tmp:rw,noexec,nosuid,size=64m --mount type=bind,source=$PWD/worker/fixtures,target=/work,readonly --workdir /work open-jules-verifier:ci@${{ steps.verifier_image.outputs.digest }} node /opt/verifier/node-tests.mjs

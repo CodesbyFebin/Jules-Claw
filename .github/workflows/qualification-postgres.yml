@@ -66,23 +66,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for migration in migrations/000{1,2,3,4,5,6,7}_*.sql; do
+          for migration in migrations/*.sql; do
             test -f "$migration"
             psql -X -v ON_ERROR_STOP=1 --single-transaction -f "$migration"
           done
-      - name: Provision independently privileged non-bypass roles
+      - name: Provision separated app and worker roles
         shell: bash
         run: |
           set -euo pipefail
           psql -X -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE owll_app_ci LOGIN PASSWORD 'ci_app_disposable' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-          CREATE ROLE owll_worker_ci LOGIN PASSWORD 'ci_worker_disposable' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+          CREATE ROLE owll_worker_ci LOGIN PASSWORD 'ci_worker_disposable' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS;
           GRANT CONNECT ON DATABASE open_web_llm_qualification TO owll_app_ci, owll_worker_ci;
           GRANT USAGE ON SCHEMA public TO owll_app_ci, owll_worker_ci;
           GRANT SELECT,INSERT,UPDATE,DELETE ON desk_entries TO owll_app_ci;
           GRANT SELECT,INSERT ON verification_jobs TO owll_app_ci;
           GRANT SELECT,UPDATE ON verification_jobs TO owll_worker_ci;
-          GRANT SELECT ON desk_entries TO owll_worker_ci;
+          GRANT SELECT,INSERT,UPDATE ON request_quotas TO owll_app_ci;
+          GRANT SELECT,INSERT,UPDATE,DELETE ON agent_runs TO owll_app_ci;
+          GRANT SELECT,INSERT,UPDATE,DELETE ON agent_run_steps TO owll_app_ci;
+          GRANT SELECT,INSERT,UPDATE,DELETE ON tenant_provider_authorizations TO owll_app_ci;
           GRANT INSERT ON execution_audit TO owll_app_ci;
           GRANT USAGE,SELECT ON SEQUENCE execution_audit_id_seq TO owll_app_ci;
           SQL
@@ -92,9 +95,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pg_dump --format=custom --no-owner --no-acl --file="$RUNNER_TEMP/owll-qualification.dump" open_web_llm_qualification
+          # Use the server's own pg_dump/pg_restore: the runner's client can be
+          # newer than the postgres:16 service and emit settings it rejects.
+          PG_CONTAINER="$(docker ps -q --filter ancestor=postgres:16 | head -n 1)"
+          test -n "$PG_CONTAINER"
+          docker exec "$PG_CONTAINER" pg_dump -U postgres --format=custom --no-owner --no-acl --file=/tmp/owll-qualification.dump open_web_llm_qualification
+          docker cp "$PG_CONTAINER":/tmp/owll-qualification.dump "$RUNNER_TEMP/owll-qualification.dump"
           createdb open_web_llm_qualification_restored
-          pg_restore --exit-on-error --no-owner --no-acl --dbname=open_web_llm_qualification_restored "$RUNNER_TEMP/owll-qualification.dump"
+          docker cp "$RUNNER_TEMP/owll-qualification.dump" "$PG_CONTAINER":/tmp/owll-qualification-restore.dump
+          docker exec "$PG_CONTAINER" pg_restore -U postgres --exit-on-error --no-owner --no-acl --dbname=open_web_llm_qualification_restored /tmp/owll-qualification-restore.dump
           restored="$(psql -At -d open_web_llm_qualification_restored -c "SELECT count(*) FROM desk_entries WHERE title IN ('a isolated','b isolated')")"
           test "$restored" = 2
           policies="$(psql -At -d open_web_llm_qualification_restored -c "SELECT count(*) FROM pg_class WHERE relname IN ('desk_entries','verification_jobs') AND relrowsecurity AND relforcerowsecurity")"

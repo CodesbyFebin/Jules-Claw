@@ -10,7 +10,7 @@ This report distinguishes checked functionality from integration plans. **Do not
 | Next.js/React upgrade | Next.js 16.4.3 + React 19.3.1; `npm test` 30/30 and `npm run build` pass | UI/browser regression testing not completed |
 | Dependency audit | `npm audit --omit=dev --audit-level=low`: 0 findings locally on 2026-10-23 | Future advisories can change the result |
 | Verification events | PostgreSQL trigger in `migrations/0004_audit_quotas.sql` | Must apply migration on deployed database; audit records are not tamper-evident |
-| Distributed quota | Atomic `INSERT ... ON CONFLICT ... UPDATE` rate bucket; 30 verification enqueues per hour | Global single-operator quota, not per-user; requires PostgreSQL |
+| Distributed quota | Atomic scoped budget `(operation, scope, window_start)`; tenant 30/hr, user 10/hr, GitHub provider 60/hr charged together (RC1 / A08) | Requires PostgreSQL; real concurrency qualification lives in the disposable PostgreSQL workflow |
 | OpenShell fixed-profile adapter | Mock-spawn tests cover CLI argv, disabled state, bad sandbox names, failed exit | No live CLI/gateway available; not called by existing worker or UI |
 | Reproducible trusted benchmark | `npm run benchmark` runs local tests in subprocesses with measured elapsed time/exit codes and lockfile hash | No LLM generation, coding-agent ranking, or third-party execution |
 | Pinned skill retrieval | Opt-in, read-only source fetch from the fixed GitHub raw host with explicit full commit pin, allowlisted catalog candidate, response-size and timeout controls | No installation, upstream signature attestation or independent malware scanner |

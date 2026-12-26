@@ -1,7 +1,7 @@
 import { getPool } from '../../../lib/desk';
 import { pullRequestEvidence, parseGitHubPullRequestUrl } from '../../../lib/github-evidence';
 import { validateVerificationJob } from '../../../lib/verification';
-import { consumeQuota } from '../../../lib/quotas';
+import { consumeScopedQuotas, quotaScope } from '../../../lib/quotas';
 import { requestIdentity, assertPermission } from '../../../lib/request-identity.mjs';
 import { withTenantTransaction } from '../../../lib/tenant-db.mjs';
 export const runtime = 'nodejs';
@@ -23,9 +23,14 @@ export async function POST(request) {
     const body = await request.json();
     const problem = validateVerificationJob(body);
     if (problem) return Response.json({ error: problem }, { status: 400 });
-    // One global operator budget until real per-user identities are available.
-    const quota = await consumeQuota(getPool(), 'verify_enqueue_' + identity.tenantId.replaceAll('-', ''), 30);
-    if (!quota.allowed) return Response.json({ error: 'Shared verification quota exceeded', quota }, { status: 429, headers: { 'Cache-Control': 'no-store' } });
+    // Scoped budgets: tenant, user and the shared GitHub provider budget are
+    // charged together, or not at all.
+    const quota = await consumeScopedQuotas(getPool(), 'verify_enqueue', [
+      { scope: quotaScope('tenant', identity.tenantId), limit: 30 },
+      { scope: quotaScope('user', identity.userId || 'local-operator'), limit: 10 },
+      { scope: quotaScope('provider', 'github'), limit: 60 },
+    ]);
+    if (!quota.allowed) return Response.json({ error: 'Verification quota exceeded', quota }, { status: 429, headers: { 'Cache-Control': 'no-store' } });
     parseGitHubPullRequestUrl(body.pullRequestUrl);
     const evidence = await pullRequestEvidence(body.pullRequestUrl);
     if (evidence.headRepositoryPrivate) return Response.json({ error: 'Private head repositories are not supported by this public-repository verifier' }, { status: 422 });

@@ -1,7 +1,9 @@
 import { jules, sessionId, failure } from '../../../../../lib/jules';
+import { requireProviderAccess } from '../../../../../lib/provider-guard.mjs';
 
-export async function POST(_request, { params }) {
+export async function POST(request, { params }) {
   try {
+    await requireProviderAccess(request, 'jules', 'execute');
     const id = sessionId(params.id);
     const session = await jules('/sessions/' + id);
     if (session.state !== 'AWAITING_PLAN_APPROVAL') return Response.json({ error: 'Session is not awaiting plan approval' }, { status: 409 });

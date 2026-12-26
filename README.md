@@ -100,6 +100,24 @@ The attached alternate Omega shell offers UI and harness taxonomy ideas, but its
 
 The [NVIDIA integration](docs/NVIDIA_INTEGRATIONS.md) adds an authenticated, static-only SkillSpector adapter. It is **disabled by default**, accepts only skill directories under an operator-configured root, and never installs or executes a skill. OpenShell, NemoClaw and NeMo Agent Toolkit are not yet integrated. This is an independent CodesbyFebin application, not endorsed by NVIDIA.
 
+## RC1 — Security foundation (release candidate, unreleased)
+
+The fifteen findings of the source audit are addressed in [docs/RC1_SECURITY_FOUNDATION.md](docs/RC1_SECURITY_FOUNDATION.md): worker lease fencing and ownership-loss stop, repository budgets, restricted git environment, digest-pinned verifier images, an independent execution watchdog, scoped tenant/user/provider quotas (`migrations/0008_quota_scope.sql`), an atomic approval execution journal, tenant-scoped provider authorization (`migrations/0009_tenant_provider_authorizations.sql`, default deny, admin API `/api/providers`), explicit tenant selection for multi-membership users, and generated capability documentation ([docs/CAPABILITY_INVENTORY.md](docs/CAPABILITY_INVENTORY.md), `npm run docs:capabilities`).
+
+This remains a release candidate: real PostgreSQL RLS qualification, live worker/container runs and live provider credentials are not verified here.
+
+## RC2/RC3 — Execution hardening and signed receipts (release candidate, unreleased)
+
+The B01–B06 findings from the RC1 source review are addressed in [docs/RC2_RC3_EXECUTION_EVIDENCE.md](docs/RC2_RC3_EXECUTION_EVIDENCE.md): lease expiry fencing on heartbeat and completion, execution stop after repeated heartbeat errors, a pre-fetch repository budget with a during-fetch disk watchdog, atomic interrupted-execution recovery, and Ed25519 signed execution receipts (`lib/execution-receipts.mjs`, `npm run receipt:key`, `npm run receipt:verify`). A Docker worker lifecycle qualification (`scripts/qualify-worker-docker.mjs`) runs in the `qualification-worker` workflow, and CI publishes a CycloneDX SBOM (`npm run sbom`).
+
+## RC3 — Receipt hardening (C01–C08)
+
+Signed receipts are hardened in [docs/RC3_RECEIPT_HARDENING.md](docs/RC3_RECEIPT_HARDENING.md): transactional chain append, signature verification before storage, signed checkpoints that detect tail truncation, atomic journal + receipt commit, commit-SHA binding verified against repository evidence, mandatory signing in production, key rotation/revocation lifecycle, and strict receipt shape/metadata validation. CI also attests SBOM build provenance (`actions/attest-build-provenance`).
+
+## RC4/RC5 — Durable runs, cross-tenant HTTP qualification, reproducible benchmark
+
+`migrations/0010_agent_runs.sql` + `lib/orchestration.mjs` add durable, tenant-scoped agent runs with lease fencing and resumable steps (`/api/runs`). `scripts/qualify-cross-tenant-http.mjs` boots the built app with session identity and asserts two-session/two-tenant isolation over HTTP. `npm run benchmark -- --repeats 3` records an environment manifest and per-task median/min/max. See [docs/RC4_RC5_STATUS.md](docs/RC4_RC5_STATUS.md) and the evidence status in [docs/QUALIFICATION_RUBRIC.md](docs/QUALIFICATION_RUBRIC.md).
+
 ## Verification limitations
 
 GitHub PR check evidence explicitly reports when GitHub returns more check runs than the first page, so an incomplete list cannot be mistaken for complete CI coverage. Live coding-provider, model gateway, Docker worker, NVIDIA scanner, and native-device flows require separately configured credentials, executors or devices. Passing repository CI does not verify those external systems.

@@ -1,0 +1,86 @@
+name: Open Web LLM — Docker worker lifecycle qualification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/qualification-worker.yml'
+      - 'worker/**'
+      - 'lib/**'
+      - 'migrations/**'
+      - 'scripts/qualify-worker-docker.mjs'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: open-web-llm-worker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lifecycle:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_disposable_not_prod
+          POSTGRES_DB: open_web_llm_worker_qualification
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d open_web_llm_worker_qualification"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: ci_disposable_not_prod
+      PGDATABASE: open_web_llm_worker_qualification
+      TEST_DATABASE_URL: postgresql://postgres:ci_disposable_not_prod@127.0.0.1:5432/open_web_llm_worker_qualification
+      QUALIFICATION_DISPOSABLE: I_CONFIRM_DISPOSABLE
+      QUALIFY_REPO: ${{ github.repository }}
+      QUALIFY_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout reviewed source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Apply all versioned migrations in order
+        shell: bash
+        run: |
+          set -euo pipefail
+          for migration in migrations/*.sql; do
+            test -f "$migration"
+            psql -X -v ON_ERROR_STOP=1 --single-transaction -f "$migration"
+          done
+      - name: Build verifier image and pin its digest
+        id: verifier_image
+        run: |
+          docker build -t open-jules-verifier:ci ./worker
+          echo "digest=$(docker inspect --format='{{.Id}}' open-jules-verifier:ci)" >> "$GITHUB_OUTPUT"
+      - name: Docker worker lifecycle qualification
+        env:
+          VERIFIER_IMAGE: open-jules-verifier:ci@${{ steps.verifier_image.outputs.digest }}
+        run: node scripts/qualify-worker-docker.mjs
+      - name: Publish evidence summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Docker worker lifecycle qualification"
+            echo "- Runner: standard GitHub-hosted ubuntu-latest with Docker."
+            echo "- PostgreSQL: ephemeral postgres:16 service container; discarded with the job."
+            echo "- Scope: worker claim, public GitHub fetch, isolated container run, recorded result, container cleanup, stale-lease recovery and attempt fencing."
+            echo "- Not covered: provider credentials, OpenShell, signed receipts, deployed multi-tenant HTTP."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -11,12 +11,12 @@
 
 ## Implementation
 
-- Session identity is checked using the self-hosted authentication service and an active PostgreSQL membership. Ambiguous memberships deny access.
+- Session identity is checked using the self-hosted authentication service and an active PostgreSQL membership. A user with several memberships selects one with the `x-tenant-id` header, which is matched against the session's own memberships (409 when ambiguous, 403 when not a membership; RC1 / A15).
 - Desk and verification API queries use transaction-scoped tenant context and explicit tenant predicates.
 - Memory uses independently persisted SQLite WAL databases per verified tenant, under the configured local memory directory.
 - Queue records gain a non-null tenant UUID and PostgreSQL RLS through `0007_tenant_verification.sql`.
-- Enqueue quotas are tenant-specific and atomically accounted in PostgreSQL.
-- Unqualified external-provider APIs are disabled when session identity staging is enabled; they are **not** counted as multi-tenant capable.
+- Quotas are scoped per tenant, user and provider (`(operation, scope, window_start)`) and charged together atomically (migration 0008; RC1 / A08).
+- Provider APIs need an explicit per-tenant grant in `tenant_provider_authorizations` (migration 0009, RLS, default deny), managed through `/api/providers` by an owner or admin. Identity alone does not authorize shared provider credentials (RC1 / A07).
 
 ## Required coordinated rollout
 
@@ -32,6 +32,6 @@
 - Actual PostgreSQL RLS and worker service-role qualification; the migration has not been applied to a deployed database here.
 - OpenShell execution and hostile isolation tests; executable unavailable here.
 - Live model/provider calls, external availability recovery, and long-running container workers.
-- Complete feature-wide tenant authority: previously shared integrations stay blocked in session identity mode.
+- Complete feature-wide tenant authority: provider routes are gated per tenant (A07), but the provider credentials themselves remain shared server-side configuration and the tenant grant is not yet audited per request in the execution journal.
 
 Passing unit tests or Next.js compilation alone is not evidence of an operational multi-tenant deployment.

@@ -1,6 +1,6 @@
 {
   "name": "open-web-llm",
-  "version": "0.6.0",
+  "version": "0.8.0",
   "private": true,
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
@@ -9,16 +9,22 @@
     "test": "node --test tests/*.test.mjs",
     "benchmark": "node scripts/benchmark.mjs",
     "qualify:inventory": "node scripts/qualification-inventory.mjs",
+    "docs:capabilities": "node scripts/capability-docs.mjs",
+    "docs:capabilities:check": "node scripts/capability-docs.mjs --check",
     "approval": "node scripts/approve-capability.mjs",
     "execute:approved": "node scripts/execute-approved.mjs",
     "worker:verify": "node worker/verifier.mjs",
     "test:leases": "node tests/lease-integration.mjs",
-    "check:worker": "node --check worker/verifier.mjs && node --check worker/syntax-check.mjs && node --check worker/node-tests.mjs"
+    "check:worker": "node --check worker/verifier.mjs && node --check worker/policy.mjs && node --check worker/leases.mjs && node --check worker/database-role.mjs && node --check worker/syntax-check.mjs && node --check worker/node-tests.mjs",
+    "receipt:key": "node scripts/receipt-key.mjs",
+    "receipt:verify": "node scripts/verify-receipts.mjs",
+    "sbom": "npm sbom --sbom-format cyclonedx",
+    "receipt:checkpoint": "node scripts/receipt-checkpoint.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.7",
-    "better-auth": "1.7.12",
-    "next": "16.4.3",
+    "better-auth": "1.7.32",
+    "next": "16.5.3",
     "pg": "^8.16.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
