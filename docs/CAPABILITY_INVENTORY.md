@@ -22,7 +22,7 @@ A module listed here exists in source; it is not a claim that it is production-q
 | `lib/local-memory.mjs` | `forget`, `openMemory`, `openMemoryForTenant`, `recall`, `remember`, `validateMemory` | 75 |
 | `lib/nvidia-integration.mjs` | `nvidiaCapabilities`, `parseSkillSpectorReport`, `resolveSkillDirectory`, `runBounded`, `scanLocalSkill`, `validateSkillName` | 94 |
 | `lib/openshell-adapter.mjs` | `buildOpenShellArgs`, `openShellStatus`, `runOpenShellProfile` | 83 |
-| `lib/orchestration.mjs` | `LEASE_STALE_AFTER`, `MAX_ATTEMPTS`, `RUN_STATUSES`, `WORKFLOWS`, `cancelRun`, `claimRun`, `completeStep`, `createRun`, `executeRun`, `failStep`, `finishRun`, `getRun`, `heartbeatRun`, `listRuns`, `nextPendingStep`, `recoverStaleRuns`, `startStep`, `stepsFor`, `validateRunInput` | 205 |
+| `lib/orchestration.mjs` | `LEASE_STALE_AFTER`, `MAX_ATTEMPTS`, `RUN_STATUSES`, `WORKFLOWS`, `cancelRun`, `claimRun`, `completeStep`, `createRun`, `executeRun`, `failStep`, `finishRun`, `getRun`, `heartbeatRun`, `listRuns`, `nextPendingStep`, `recoverStaleRuns`, `startStep`, `stepsFor`, `validateRunInput` | 206 |
 | `lib/provider-authorization.mjs` | `PROVIDERS`, `authorizeProvider`, `listProviderAuthorizations`, `providerAuthorized`, `providerForPath`, `revokeProvider`, `validateProvider` | 65 |
 | `lib/provider-guard.mjs` | `requireProviderAccess` | 19 |
 | `lib/quotas.js` | `consumeQuota`, `consumeScopedQuotas`, `quotaScope` | 91 |
