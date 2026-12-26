@@ -114,6 +114,10 @@ The B01–B06 findings from the RC1 source review are addressed in [docs/RC2_RC3
 
 Signed receipts are hardened in [docs/RC3_RECEIPT_HARDENING.md](docs/RC3_RECEIPT_HARDENING.md): transactional chain append, signature verification before storage, signed checkpoints that detect tail truncation, atomic journal + receipt commit, commit-SHA binding verified against repository evidence, mandatory signing in production, key rotation/revocation lifecycle, and strict receipt shape/metadata validation. CI also attests SBOM build provenance (`actions/attest-build-provenance`).
 
+## RC4/RC5 — Durable runs, cross-tenant HTTP qualification, reproducible benchmark
+
+`migrations/0010_agent_runs.sql` + `lib/orchestration.mjs` add durable, tenant-scoped agent runs with lease fencing and resumable steps (`/api/runs`). `scripts/qualify-cross-tenant-http.mjs` boots the built app with session identity and asserts two-session/two-tenant isolation over HTTP. `npm run benchmark -- --repeats 3` records an environment manifest and per-task median/min/max. See [docs/RC4_RC5_STATUS.md](docs/RC4_RC5_STATUS.md) and the evidence status in [docs/QUALIFICATION_RUBRIC.md](docs/QUALIFICATION_RUBRIC.md).
+
 ## Verification limitations
 
 GitHub PR check evidence explicitly reports when GitHub returns more check runs than the first page, so an incomplete list cannot be mistaken for complete CI coverage. Live coding-provider, model gateway, Docker worker, NVIDIA scanner, and native-device flows require separately configured credentials, executors or devices. Passing repository CI does not verify those external systems.
