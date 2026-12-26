@@ -50,7 +50,7 @@ export function proxy(request) {
   if (request.nextUrl.pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
     const origin = request.headers.get('origin');
     if (origin && origin !== request.nextUrl.origin) {
-      return NextResponse.json({ error: 'Cross-origin mutations are forbidden' }, { status: 403 });
+      return NextResponse.json({ error: 'Cross-origin mutations are forbidden', debug: { origin, expected: request.nextUrl.origin, host: request.headers.get('host') } }, { status: 403 });
     }
   }
   const response = NextResponse.next();
