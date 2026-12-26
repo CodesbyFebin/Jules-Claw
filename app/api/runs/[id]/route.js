@@ -14,9 +14,10 @@ function fail(e) {
 
 export async function GET(request, { params }) {
   try {
+    const { id } = await params;
     const identity = assertPermission(await requestIdentity(request), 'read');
-    if (!ID.test(params.id)) return Response.json({ error: 'Invalid run id' }, { status: 400 });
-    const result = await withTenantTransaction(getPool(), identity.tenantId, client => getRun(client, identity.tenantId, params.id));
+    if (!ID.test(id)) return Response.json({ error: 'Invalid run id' }, { status: 400 });
+    const result = await withTenantTransaction(getPool(), identity.tenantId, client => getRun(client, identity.tenantId, id));
     if (!result) return Response.json({ error: 'Not found' }, { status: 404 });
     return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) { return fail(e); }
@@ -24,9 +25,10 @@ export async function GET(request, { params }) {
 
 export async function DELETE(request, { params }) {
   try {
+    const { id } = await params;
     const identity = assertPermission(await requestIdentity(request), 'execute');
-    if (!ID.test(params.id)) return Response.json({ error: 'Invalid run id' }, { status: 400 });
-    const run = await withTenantTransaction(getPool(), identity.tenantId, client => cancelRun(client, identity.tenantId, params.id));
+    if (!ID.test(id)) return Response.json({ error: 'Invalid run id' }, { status: 400 });
+    const run = await withTenantTransaction(getPool(), identity.tenantId, client => cancelRun(client, identity.tenantId, id));
     if (!run) return Response.json({ error: 'Not found' }, { status: 404 });
     return Response.json({ run }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) { return fail(e); }
