@@ -1,0 +1,84 @@
+name: Open Web LLM — Cross-tenant HTTP qualification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/qualification-http.yml'
+      - 'app/**'
+      - 'lib/**'
+      - 'migrations/**'
+      - 'proxy.js'
+      - 'scripts/qualify-cross-tenant-http.mjs'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: open-web-llm-http-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cross-tenant:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_disposable_not_prod
+          POSTGRES_DB: open_web_llm_http_qualification
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d open_web_llm_http_qualification"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: ci_disposable_not_prod
+      PGDATABASE: open_web_llm_http_qualification
+      DATABASE_URL: postgresql://postgres:ci_disposable_not_prod@127.0.0.1:5432/open_web_llm_http_qualification
+      QUALIFICATION_DISPOSABLE: I_CONFIRM_DISPOSABLE
+      OPEN_JULES_USERNAME: admin
+      OPEN_JULES_PASSWORD: ci-only-password-not-for-deployment
+      BETTER_AUTH_SECRET: ci-only-better-auth-secret-not-for-deployment
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+    steps:
+      - name: Checkout reviewed source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Apply all versioned migrations in order
+        shell: bash
+        run: |
+          set -euo pipefail
+          for migration in migrations/*.sql; do
+            test -f "$migration"
+            psql -X -v ON_ERROR_STOP=1 --single-transaction -f "$migration"
+          done
+      - name: Build the application
+        run: npm run build
+      - name: Cross-tenant HTTP qualification
+        run: node scripts/qualify-cross-tenant-http.mjs
+      - name: Publish evidence summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Cross-tenant HTTP qualification"
+            echo "- Runner: standard GitHub-hosted ubuntu-latest."
+            echo "- PostgreSQL: ephemeral postgres:16 service container; discarded with the job."
+            echo "- Scope: two Better Auth sessions, two tenants, desk/memory/provider/verification isolation, forged tenant and user headers, tampered session cookie."
+            echo "- Not covered: provider credentials, OpenShell, Docker worker, cross-browser UI."
+          } >> "$GITHUB_STEP_SUMMARY"
